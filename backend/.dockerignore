@@ -1,0 +1,13 @@
+# keep build context lean
+**/target/
+**/.idea/
+**/.vscode/
+**/*.iml
+**/.DS_Store
+**/node_modules/
+**/.git/
+**/.gitignore
+**/README*.md
+**/HELP*.md
+**/logs/
+**/*.log

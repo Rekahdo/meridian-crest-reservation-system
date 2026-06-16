@@ -1,0 +1,29 @@
+package com.meridiancrest.room.config;
+
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.info.Contact;
+import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.servers.Server;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import java.util.List;
+
+@Configuration
+class OpenApiConfig {
+
+    @Bean
+    OpenAPI roomServiceOpenAPI() {
+        return new OpenAPI()
+                .info(new Info()
+                        .title("Meridian Crest — Room Service API")
+                        .version("1.0.0")
+                        .description("Suite catalog and availability search.")
+                        .contact(new Contact().name("Meridian Crest Engineering")
+                                              .email("okaforrichard76@gmail.com")))
+                .servers(List.of(
+                        new Server().url("http://localhost:8080").description("Gateway"),
+                        new Server().url("http://localhost:8082").description("Direct (dev only)")
+                ));
+    }
+}

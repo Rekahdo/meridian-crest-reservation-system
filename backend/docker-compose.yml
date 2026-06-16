@@ -1,0 +1,182 @@
+# ==============================================================================
+#  The Meridian Crest Hotel & Suites — Local Orchestration
+# ------------------------------------------------------------------------------
+#  Architecture:
+#
+#      mysql ────┬─ user-service     :8081   (DB: meridian_users)
+#                ├─ room-service     :8082   (DB: meridian_rooms)
+#                └─ booking-service  :8083   (DB: meridian_bookings)
+#                                              ──Feign──▶ user-service
+#                                                       ▶ room-service
+#
+#      discovery-service (Eureka)  :8761  ◀──── all services register here
+#      gateway-service             :8080  ──── routes /api/** to backends
+#
+#  Quickstart:
+#      cd backend
+#      docker compose up --build           # bring up the whole platform
+#      docker compose logs -f booking-service
+#      docker compose down -v              # tear down + drop the volume
+#
+#  Once running:
+#      Eureka dashboard:    http://localhost:8761
+#      API gateway:         http://localhost:8080/api/rooms
+#      MySQL:               localhost:3306  (user=meridian / pass=meridian)
+#      React app:           http://localhost:5173 (run separately: npm run dev)
+# ==============================================================================
+
+name: meridian-crest
+
+# Each service is built with the *root* (./) as context so the multi-module
+# parent pom.xml is reachable.  The Dockerfile inside each module references
+# its sibling pom and shared parent.
+x-build-context: &build-context
+  context: .
+
+services:
+  # ─────────────────────────────────────────────────────────────────────────
+  #  Shared MySQL — one server, one database per domain service
+  #  (in MySQL a "schema" IS a "database", so each service gets its own DB)
+  # ─────────────────────────────────────────────────────────────────────────
+  mysql:
+    image: mysql:8.4
+    container_name: meridian-mysql
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=caching_sha2_password
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpw
+      MYSQL_USER: meridian
+      MYSQL_PASSWORD: meridian
+      # MYSQL_DATABASE only creates ONE DB — the rest are bootstrapped by
+      # the init script mounted into /docker-entrypoint-initdb.d below.
+      MYSQL_DATABASE: meridian_users
+    ports:
+      - "3306:3306"
+    volumes:
+      - meridian-mysqldata:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-umeridian", "-pmeridian"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 30s
+    networks: [meridian-net]
+
+  # ─────────────────────────────────────────────────────────────────────────
+  discovery-service:
+    build:
+      <<: *build-context
+      dockerfile: discovery-service/Dockerfile
+    image: meridian/discovery-service:1.0.0
+    container_name: meridian-discovery
+    ports:
+      - "8761:8761"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8761/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [meridian-net]
+
+  # ─────────────────────────────────────────────────────────────────────────
+  user-service:
+    build:
+      <<: *build-context
+      dockerfile: user-service/Dockerfile
+    image: meridian/user-service:1.0.0
+    container_name: meridian-user
+    depends_on:
+      mysql:             { condition: service_healthy }
+      discovery-service: { condition: service_healthy }
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_DEFAULT_ZONE: http://discovery-service:8761/eureka/
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: meridian_users
+      DB_USER: meridian
+      DB_PASS: meridian
+      # Flyway ops controls (NEVER set FLYWAY_CLEAN_DISABLED=false in prod)
+      FLYWAY_CLEAN_DISABLED: "true"
+      FLYWAY_CONNECT_RETRIES: "15"
+    ports:
+      - "8081:8081"
+    networks: [meridian-net]
+
+  room-service:
+    build:
+      <<: *build-context
+      dockerfile: room-service/Dockerfile
+    image: meridian/room-service:1.0.0
+    container_name: meridian-room
+    depends_on:
+      mysql:             { condition: service_healthy }
+      discovery-service: { condition: service_healthy }
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_DEFAULT_ZONE: http://discovery-service:8761/eureka/
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: meridian_rooms
+      DB_USER: meridian
+      DB_PASS: meridian
+      FLYWAY_CLEAN_DISABLED: "true"
+      FLYWAY_CONNECT_RETRIES: "15"
+    ports:
+      - "8082:8082"
+    networks: [meridian-net]
+
+  booking-service:
+    build:
+      <<: *build-context
+      dockerfile: booking-service/Dockerfile
+    image: meridian/booking-service:1.0.0
+    container_name: meridian-booking
+    depends_on:
+      mysql:             { condition: service_healthy }
+      discovery-service: { condition: service_healthy }
+      user-service:      { condition: service_started }
+      room-service:      { condition: service_started }
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_DEFAULT_ZONE: http://discovery-service:8761/eureka/
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: meridian_bookings
+      DB_USER: meridian
+      DB_PASS: meridian
+      FLYWAY_CLEAN_DISABLED: "true"
+      FLYWAY_CONNECT_RETRIES: "15"
+    ports:
+      - "8083:8083"
+    networks: [meridian-net]
+
+  # ─────────────────────────────────────────────────────────────────────────
+  gateway-service:
+    build:
+      <<: *build-context
+      dockerfile: gateway-service/Dockerfile
+    image: meridian/gateway-service:1.0.0
+    container_name: meridian-gateway
+    depends_on:
+      discovery-service: { condition: service_healthy }
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_DEFAULT_ZONE: http://discovery-service:8761/eureka/
+    ports:
+      - "8080:8080"
+    networks: [meridian-net]
+
+# ─────────────────────────────────────────────────────────────────────────────
+volumes:
+  meridian-mysqldata:
+
+networks:
+  meridian-net:
+    driver: bridge

@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Root / Parent POM — meridian-crest-hotel
+  ---------------------------------------------------------------------------
+  Single reactor parent that manages the 5 microservice modules of the
+  Meridian Crest reservation platform. All dependency versions, plugin
+  versions and Spring Cloud / Spring Boot alignment are centralized here so
+  child modules only declare the "what", never the "which version".
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.meridiancrest</groupId>
+    <artifactId>meridian-crest-hotel</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+
+    <name>Meridian Crest Hotel :: Parent</name>
+    <description>
+        Multi-module parent for The Meridian Crest Hotel &amp; Suites
+        reservation platform. Modules: discovery-service, gateway-service,
+        user-service, room-service, booking-service.
+    </description>
+
+    <!-- ============================================================ -->
+    <!--  MODULES                                                      -->
+    <!-- ============================================================ -->
+    <modules>
+        <module>discovery-service</module>
+        <module>gateway-service</module>
+        <module>user-service</module>
+        <module>room-service</module>
+        <module>booking-service</module>
+    </modules>
+
+    <!-- ============================================================ -->
+    <!--  PROPERTIES  (single source of truth for versions)            -->
+    <!-- ============================================================ -->
+    <properties>
+        <!-- =========================================================
+             Java 21 LTS
+             ---------------------------------------------------------
+             GA: September 2023.  The current "battle-tested" LTS:
+             virtual threads, pattern matching for switch, records,
+             sequenced collections, generational ZGC.
+
+             Spring Boot 3.5 supports Java 17 / 21 / 24 (and runs on
+             25 too, but 21 is the most widely deployed LTS today
+             and matches our Docker base images cleanly).
+        ========================================================= -->
+        <java.version>21</java.version>
+
+        <!-- Spring platform -->
+        <spring-boot.version>3.5.14</spring-boot.version>
+        <spring-cloud.version>2025.0.0</spring-cloud.version>  <!-- Northfields -->
+
+        <!-- Dependencies -->
+        <lombok.version>1.18.34</lombok.version>
+        <mapstruct.version>1.6.3</mapstruct.version>
+        <springdoc.version>2.6.0</springdoc.version>
+        <jjwt.version>0.12.6</jjwt.version>
+        <mysql.version>8.4.0</mysql.version>
+        <flyway.version>10.20.1</flyway.version>
+
+        <!-- Plugins -->
+        <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
+        <spring-boot-maven-plugin.version>${spring-boot.version}</spring-boot-maven-plugin.version>
+
+        <!-- Encoding -->
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+    </properties>
+
+    <!-- ============================================================ -->
+    <!--  DEPENDENCY MANAGEMENT (versions only — children opt-in)     -->
+    <!-- ============================================================ -->
+    <dependencyManagement>
+        <dependencies>
+            <!-- Spring Boot BOM -->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- Spring Cloud BOM (Eureka, Gateway, OpenFeign, LoadBalancer) -->
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- MySQL Connector/J (used by all domain services) -->
+            <dependency>
+                <groupId>com.mysql</groupId>
+                <artifactId>mysql-connector-j</artifactId>
+                <version>${mysql.version}</version>
+            </dependency>
+
+            <!-- JWT (auth in user-service, verification in gateway) -->
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-api</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-impl</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-jackson</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+
+            <!-- Flyway for schema migrations -->
+            <dependency>
+                <groupId>org.flywaydb</groupId>
+                <artifactId>flyway-core</artifactId>
+                <version>${flyway.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.flywaydb</groupId>
+                <artifactId>flyway-mysql</artifactId>
+                <version>${flyway.version}</version>
+            </dependency>
+
+            <!-- MapStruct — compile-time DTO ↔ entity mapping -->
+            <dependency>
+                <groupId>org.mapstruct</groupId>
+                <artifactId>mapstruct</artifactId>
+                <version>${mapstruct.version}</version>
+            </dependency>
+
+            <!-- springdoc-openapi — OpenAPI 3 + Swagger UI -->
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+            <!-- Reactive flavor (used by gateway-service / Spring WebFlux) -->
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webflux-ui</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+
+        </dependencies>
+    </dependencyManagement>
+
+    <!-- ============================================================ -->
+    <!--  GLOBAL DEPENDENCIES  (every module inherits these)           -->
+    <!-- ============================================================ -->
+    <dependencies>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <version>${lombok.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Tests -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <!-- ============================================================ -->
+    <!--  BUILD PLUGINS                                                -->
+    <!-- ============================================================ -->
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>${maven-compiler-plugin.version}</version>
+                    <configuration>
+                        <!-- <release> is preferred over <source>+<target> since Java 9.
+                             Emits class files at version 69 (Java 25) and refuses to
+                             reference APIs newer than the targeted release. -->
+                        <release>${java.version}</release>
+                        <parameters>true</parameters>   <!-- keep param names for JPA/Jackson -->
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                                <version>${lombok.version}</version>
+                            </path>
+                            <!-- Lombok-MapStruct binding MUST come after both -->
+                            <path>
+                                <groupId>org.mapstruct</groupId>
+                                <artifactId>mapstruct-processor</artifactId>
+                                <version>${mapstruct.version}</version>
+                            </path>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok-mapstruct-binding</artifactId>
+                                <version>0.2.0</version>
+                            </path>
+                        </annotationProcessorPaths>
+                        <compilerArgs>
+                            <arg>-Amapstruct.defaultComponentModel=spring</arg>
+                            <arg>-Amapstruct.unmappedTargetPolicy=IGNORE</arg>
+                        </compilerArgs>
+                    </configuration>
+                </plugin>
+                <!-- =============================================================
+                     Flyway Maven Plugin
+                     -------------------------------------------------------------
+                     Centrally managed.  Child services bind it with their own
+                     <configuration> (URL / user / password).  This lets CI/CD
+                     run schema operations OUT OF BAND of the Spring Boot app:
+
+                         mvn -pl user-service flyway:info
+                         mvn -pl user-service flyway:migrate
+                         mvn -pl user-service flyway:validate
+                         mvn -pl user-service flyway:repair
+
+                     `clean` is intentionally disabled in production properties
+                     (cleanDisabled=true) — a stray `flyway:clean` could wipe
+                     a production database.  Override in dev with `-Pdev-reset`.
+                ============================================================= -->
+                <plugin>
+                    <groupId>org.flywaydb</groupId>
+                    <artifactId>flyway-maven-plugin</artifactId>
+                    <version>${flyway.version}</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.flywaydb</groupId>
+                            <artifactId>flyway-mysql</artifactId>
+                            <version>${flyway.version}</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>com.mysql</groupId>
+                            <artifactId>mysql-connector-j</artifactId>
+                            <version>${mysql.version}</version>
+                        </dependency>
+                    </dependencies>
+                </plugin>
+
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <version>${spring-boot-maven-plugin.version}</version>
+                    <configuration>
+                        <excludes>
+                            <exclude>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                            </exclude>
+                        </excludes>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+
+    <repositories>
+        <repository>
+            <id>central</id>
+            <url>https://repo.maven.apache.org/maven2</url>
+        </repository>
+    </repositories>
+</project>
